@@ -445,3 +445,19 @@
 - My decision: Build, update the log and push; no tests.
 - Problems and fixes: None encountered during this change.
 - Still simulated or incomplete: No tests or live retry verification.
+
+### Step 50: Refresh the submission AI build log (23 December 2026, 20:25 IST)
+- Asked for: Provide AI build logs without personal conversations.
+- Built: AI_BUILD_LOG.md now summarizes recorded tools, six decisions, ordered implementation, actual fixes, live functionality, code calculations and simulations through Step 49. Personal discussion is excluded.
+- AI's suggestions: Replace obsolete credential/configuration statements with later recorded facts and retain unresolved items explicitly.
+- My decision: Exclude personal conversations, including the nap discussion.
+- Problems and fixes: The older submission described credentials as absent; updated it from subsequent build records.
+- Still simulated or incomplete: Planning identifiers and earlier project details remain TO FILL. No rendered pagination check; no tests run.
+
+### Step 51: Validate current-offer messages consistently (23 December 2026, 20:39 IST)
+- Asked for: Fix blocked approvals by validating references, model names, current figures and approved dates consistently; keep other behaviour and push.
+- Built: lib/tools.ts ignores case-insensitive quote references/product identifiers, compares normalized numeric values and approved date formats, and preserves reference digits during edit conversion. Agent and store pass current-offer context for drafts, edits, follow-ups and deal shares; unsafe AI drafts retain safe-template replacement. Disabled labels use readable colours. Production build completed.
+- AI's suggestions: Keep outreach reference-free using its deal context.
+- My decision: Change validation and disabled-text readability only; preserve pricing, policies, approvals, layout and model settings.
+- Problems and fixes: Identifier digits failed numeric validation; quantity substitution could corrupt references. Context checks and token boundaries fix both.
+- Still simulated or incomplete: No tests or browser confirmation.

@@ -45,3 +45,6 @@ html,body,.workspace,.workspace *{scrollbar-width:none}html::-webkit-scrollbar,b
 
 /* Readable diagram labels and disabled controls without changing the map. */
 .diagram-node-button{height:auto;min-height:78px;padding:7px 4px;overflow:visible}.diagram-node-button strong{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;line-height:1.2;max-width:100%}.diagram-node-button small{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.2}.diagram-status{min-height:38px;flex-wrap:wrap;overflow:visible}.diagram-status>span:first-child{width:auto;height:auto;background:none;border-radius:0;flex-shrink:1}.diagram-status>span{white-space:normal}button:disabled,.primary:disabled{opacity:1;color:#4b5d73;background:#e3e9f1;border-color:#b9c6d7;cursor:not-allowed}.scheduled-strip{padding:12px;border:1px solid #b6cbed;background:#eef5ff;border-radius:10px;margin:12px 0}.scheduled-strip strong{display:block;color:#234970}.scheduled-strip p{line-height:1.5}
+
+/* Keep blocked approval labels legible. */
+button:disabled,.primary:disabled,.approve:disabled{color:#334155!important;background-color:#e2e8f0!important;opacity:1!important;-webkit-text-fill-color:#334155}

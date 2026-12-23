@@ -154,19 +154,44 @@ export function renderMessage(template: string, offer: Offer, data: Seed, follow
 export function templateFromEdit(text: string, offer: Offer, data: Seed, date?: string): string {
   let result = text;
   for (const [key, value] of Object.entries(messageValues(offer, data, date)).sort((a,b) => b[1].length-a[1].length)) {
-    if (value) result = result.split(value).join(`{{${key}}}`);
+    if (value) result = result.replace(new RegExp('(?<![\\p{L}\\p{N}])'+escapePattern(value)+'(?![\\p{L}\\p{N}])','gu'),()=>`{{${key}}}`);
   }
   return result;
 }
-/** Applied to model templates and merchant edits before approval, before filling values. */
-export function messageProblem(template: string): string | null {
-  const stripped = template.replace(/Ref QP-1042/gi, '').replace(/{{(QUANTITY|DISCOUNT|TOTAL|ADVANCE|ADVANCE_PCT|BALANCE|PAYMENT_METHOD|FOLLOWUP_DATE)}}/g, '');
-  if (/\d|₹|\$|%|\p{N}/u.test(stripped)) return 'Use the displayed quote figures; typed amounts or dates need a terms change.';
-  if (/[{}]/.test(stripped)) return 'Unknown message placeholder.';
-  if (/margin|profit|cost|lowest\s*price|internal|मुनाफ|लागत|सबसे\s*कम/i.test(stripped)) return 'Remove private pricing or internal information.';
-  if (!template.includes('Ref QP-1042')) return 'Include Ref QP-1042.';
-  if (template.length > 1200) return 'Keep the message short.';
-  return null;
+export type MessageContext={offer?:Offer;data?:Seed;followDate?:string;paymentDate?:string;deal?:NewDeal};
+function escapePattern(value:string){return [...value].map(c=>'\\^$.*+?()[]{}|'.includes(c)?'\\'+c:c).join('');}
+/** One validator for templates, rendered messages and merchant edits. */
+export function messageProblem(template:string,context:MessageContext={}):string|null {
+ const data=context.data??seed,offer=context.offer??data.currentOffer;
+ const numericError='Use the displayed quote figures; typed amounts or dates need a terms change.';
+ const reference=new RegExp('\\b(?:Ref\\s+)?'+escapePattern(data.buyer.reference)+'\\b','gi');
+ if(!context.deal&&!new RegExp('\\b'+escapePattern(data.buyer.reference)+'\\b','i').test(template))return 'Include Ref '+data.buyer.reference+'.';
+ let text=template.replace(reference,'').replace(/\bi[3579]\b/gi,'');
+ // Generation labels are product identifiers, not prices or dates.
+ const generation=data.item.name.match(/\b\d+(?:st|nd|rd|th)?\s*Gen\b/i)?.[0];
+ if(generation)text=text.replace(new RegExp(escapePattern(generation),'gi'),'');
+ text=text.replace(/{{(QUANTITY|DISCOUNT|TOTAL|ADVANCE|ADVANCE_PCT|BALANCE|PAYMENT_METHOD|FOLLOWUP_DATE)}}/g,'');
+ if(/[{}]/.test(text))return 'Unknown message placeholder.';
+ if(/margin|profit|cost|lowest\s*price|internal|मुनाफ|लागत|सबसे\s*कम/i.test(text))return 'Remove private pricing or internal information.';
+ if(template.length>1200)return 'Keep the message short.';
+ const dates=new Set<string>();
+ const normalize=(v:string)=>v.toLowerCase().replace(/[.,]/g,'').replace(/\s+/g,' ').trim();
+ const addDate=(iso:string)=>{const date=parseDate(iso),day=date.getUTCDate(),month=date.getUTCMonth()+1,year=date.getUTCFullYear();const suffix=day%100>=11&&day%100<=13?'th':({1:'st',2:'nd',3:'rd'} as Record<number,string>)[day%10]??'th';
+  dates.add(normalize(iso));dates.add(day+suffix);
+  for(const style of ['short','long'] as const){const name=date.toLocaleDateString('en-GB',{month:style,timeZone:'UTC'});for(const d of [String(day),String(day).padStart(2,'0'),day+suffix])for(const value of [d+' '+name,d+' '+name+' '+year,name+' '+d,name+' '+d+' '+year])dates.add(normalize(value));}
+  for(const sep of ['/','-'])for(const d of [String(day),String(day).padStart(2,'0')])for(const m of [String(month),String(month).padStart(2,'0')])dates.add(d+sep+m+sep+year);
+ };
+ for(const date of [context.followDate,context.paymentDate])if(date){try{addDate(date);}catch{return numericError;}}
+ if(context.followDate&&!context.paymentDate){const date=parseDate(context.followDate);date.setUTCDate(date.getUTCDate()-1);addDate(date.toISOString().slice(0,10));}
+ const months='(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+ const datePattern=new RegExp('\\b(?:\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[/-]\\d{1,2}[/-]\\d{4}|\\d{1,2}(?:st|nd|rd|th)?\\s+'+months+'(?:[ ,]+\\d{4})?|'+months+'\\s+\\d{1,2}(?:st|nd|rd|th)?(?:[ ,]+\\d{4})?|\\d{1,2}(?:st|nd|rd|th))\\b','gi');
+ let invalid=false;text=text.replace(datePattern,value=>{if(!dates.has(normalize(value)))invalid=true;return '';});
+ const quote=calcQuote(offer.discountPct,offer.advancePct,data);
+ const values=context.deal?[context.deal.unitPrice,context.deal.minimumQuantity]:[data.item.quantity,offer.discountPct,offer.advancePct,quote.unitPrice,quote.preGst,data.item.gstPct,quote.gst,quote.total,quote.advance,quote.balance];
+ const percentages=context.deal?[]:[offer.discountPct,offer.advancePct,data.item.gstPct];
+ text=text.replace(/(?:₹\s*)?\d+(?:[ ,\u00a0\u202f]*\d)*(?:\.\d+)?\s*%?/g,token=>{const percent=token.trim().endsWith('%');const value=Number(token.replace(/[₹,%\s\u00a0\u202f]/g,''));if(!(percent?percentages:values).some(n=>Math.abs(n-value)<1e-8))invalid=true;return '';});
+ if(invalid||/[\p{N}₹$%]/u.test(text))return numericError;
+ return null;
 }
 
 export function toolTitle(tool: string): string {

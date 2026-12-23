@@ -40,7 +40,7 @@ export function cardView(s:State){
  if(t.addDays(s.quoteDate,c.offer.validDays)<s.demoDate&&!closing)problems.push('Quote has expired. Edit validity to renew it.');
  if(c.follow&&c.result.decision.intent!=='DELAY_TIMING'&&!t.canScheduleAcceptedQuote({quotation:s.latestQuotation,acceptedQuotationId:s.buyerAcceptance?.quotationId??null,offer:c.offer,date:s.demoDate,optedOut:s.optedOut}))problems.push('The buyer must accept this quotation before a follow-up can be scheduled.');
  if(c.follow&&(!c.date||c.date<=s.demoDate))problems.push('Follow-up must be on a future date.');
- for(const template of [c.reply,c.follow]){if(template){const problem=t.messageProblem(template);if(problem)problems.push(problem);}}
+ for(const template of [c.reply,c.follow]){if(template){const problem=t.messageProblem(template,{offer:c.offer,data,followDate:c.date??undefined});if(problem)problems.push(problem);}}
  if(!c.reply&&!c.follow)problems.push('No messages in this plan.');
  return {quote,gap,policy,closing,low,problems,payment:t.selectPaymentRail(quote.advance,data),priceReason:gap===0?'At your lowest price':`${t.formatMoney(Math.abs(gap))} ${gap<0?'below':'above'} your lowest price`,reply:c.reply?t.renderMessage(c.reply,c.offer,data,c.date??undefined):null,follow:c.follow?t.renderMessage(c.follow,c.offer,data,c.date??undefined):null,options:t.buildOptions(t.requestedDiscount(c.result.decision.evidence,c.baseOffer.discountPct),c.baseOffer,data)};
 }
@@ -159,7 +159,7 @@ export const actions={
   const match=state.memoryMatches.find(m=>m.id===id),entry=state.quoteMemory.find(m=>m.id===id),deal=state.matchedDeal;
   if(state.busy||!match?.message||match.sent||state.outreach.some(sent=>sent.id===id&&deal&&sent.dealKey===t.dealKey(deal))||!entry||!deal||entry.consent!=='agreed'||entry.outstanding>0||!['suits','partial'].includes(match.fit))return;
   try{t.validateNewDeal(deal);}catch{return;}
-  const exact=t.dealShareMessage(deal);if(exact!==match.message)return;
+  const exact=t.dealShareMessage(deal);if(exact!==match.message||t.messageProblem(exact,{data:context(),deal}))return;
   patch({memoryMatches:state.memoryMatches.map(m=>m.id===id?{...m,sent:true}:m),outreach:[...state.outreach,{id,name:entry.name,text:exact,dealKey:t.dealKey(deal)}]});
   notify('Deal message sent to '+entry.name,exact,'sent');
   log({kind:'guard',source:'Code',detail:'Sent (simulated) to '+entry.name,summary:'Ravi approved this one deal message.',result:{recipient:entry.name,message:exact}});

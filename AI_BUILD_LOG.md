@@ -1,53 +1,62 @@
-# QuotePilot — AI build log
+# QuotePilot — AI Build Log
 
-Submission summary · Source: BUILD_LOG.md · 23 December 2026
+Submission version · 23 December 2026 · Source: BUILD_LOG.md
 
 ## 1. Tools used
 
-| Tool | Use | Build assistance or product? |
+| Tool | Used for | Where it runs |
 |---|---|---|
-| Codex; exact model unknown | Coding and build-log maintenance | Build assistance |
-| Claude; other planning tool unnamed | Product planning | Planning; runtime use not established |
-| PowerShell, file editing tools, Node.js scripts | File changes and time checks | Build assistance |
-| npm and Next.js compiler | Dependencies and production builds | Build tools |
-| Next.js, React, TypeScript, Tailwind | Interface and deterministic logic | Product |
-| Server-only fetch transport | Optional model calls; 20-second timeout | Product; credentials not configured |
+| Codex (exact model unrecorded) | Implementation, fixes and documentation | Build assistance |
+| Claude; second tool unnamed | Product planning | Planning only |
+| PowerShell, Node.js, npm, Git/GitHub | File changes, dependencies, builds and publication | Build assistance |
+| Next.js, React, TypeScript, Tailwind | Interface, client store and business logic | Product |
+| Gemini via server-only fetch | Intent, tool selection and deal relevance; fallback model and offline rules | Product server |
+| pdf-lib, fontkit, Noto Sans | Downloadable quotation PDFs | Product |
+| PDF skill, Poppler, image inspection | Quotation layout review | Build assistance |
 
 ## 2. Six key decisions
 
-“Not recorded” means the source does not establish that suggestion or reason.
-
-| AI suggested | Kaustubh decided | Why |
+| AI suggestion or contribution | Kaustubh’s decision | Recorded reason |
 |---|---|---|
-| Cash-gap and counter-sales-control tools | Reject both; request 6–7 ideas | Compare ideas; counter-sales control was an organisational problem. Cash-gap rejection reason not recorded. |
-| Alternative flow/scope suggestion not recorded | Improve quote → reminder → payment; exclude Gmail, shared inbox and unknown-number matching | Reason not recorded. |
-| Approval snapshots and rejection of stale responses | Approve exact messages; changed terms require approval; lock opted-out deals | Merchant approval required before messages or terms reach buyers. |
-| Timing suggestion not recorded | Follow up based on what the buyer said, rather than fixed days | Further reason not recorded. |
-| Prevent duplicate deal shares; preserve plans during memory searches | Share relevant deals rather than push purchases; filter opt-outs and dues; approve separately | Relevance replaced the earlier “push them to buy” approach. |
-| Seed overrides and ISO calendar dates | Code calculates money, dates and rules; save learned preferences only after “Yes” | Decision rationale not recorded. AI’s ISO-date choice avoids host-timezone differences. |
+| Cash-gap and counter-sales-control ideas | Reject both; compare 6–7 ideas and improve quote → reminder → payment | Counter-sales control was an organisational problem. Cash-gap rejection reason unrecorded. |
+| Approval snapshots and stale-response rejection | Ravi approves exact messages; revised terms need fresh approval | Nothing reaches the buyer without merchant approval. |
+| ISO dates and deterministic tool implementation | Code calculates money, dates and policies; AI interprets meaning and chooses tools | Calculations must never depend on AI. |
+| Scheduling safeguards | Follow up around the buyer’s payment timing; prepare both messages for one approval | Avoid fixed-day reminders and approval fatigue. |
+| Duplicate-share prevention and eligibility filtering | Share relevant deals; exclude opt-outs and unpaid accounts; approve individually | Replace “push them to buy” with relevant offers. |
+| Sample contacts and channel-aware drafts | Add simulated WhatsApp/Gmail, then focus the merchant app on Quotations/My deals | Natural buyer input and clearer merchant workflow; Gmail expanded the initial scope. |
 
 ## 3. Build steps, in order
 
-1. Created the ongoing build log and recorded product decisions.
-2. Built the responsive shell, buyer simulation and single client store.
-3. Added seed data and deterministic business tools.
-4. Added server-only LLM transport, configuration placeholders and agent API.
-5. Added decisions, approvals, editable terms, rules and demo follow-up checks.
-6. Added real activity, payment-gated fulfilment, advance learning and quote memory.
+1. Recorded product choices; built the Next.js shell and single in-memory store.
+2. Centralised seed data, pricing, GST, advance, balance, policies and dates.
+3. Built the server tool loop, JSON validation, repair, model fallback and offline rules.
+4. Added editable decision cards, exact-text approvals and stale-draft cancellation.
+5. Added dated plans, due-date checks, payment-gated fulfilment and opt-in learning.
+6. Added quote memory, eligible-buyer matching and separately approved deal shares.
+7. Connected Gemini configuration and natural WhatsApp/Gmail simulation.
+8. Refined the Android merchant view, agent map, readability and notifications.
+9. Added a current shared quotation PDF for merchant and buyer.
+10. Fixed timing priority, balanced counters, empty plans and offline intent precedence.
+11. Synchronized approved terms across quotation, PDF, payment and balance; enforced enquiry tools and closed status.
+12. Added fresh fallback context, ten-second calls, a twenty-five-second deadline and one delayed Gemini 429/503 retry; published code to GitHub.
 
-## 4. Problems and fixes
+## 4. What went wrong and how it was fixed
 
-- CommonJS configuration blocked the build → switched package type to module.
-- Sandbox dependency download failed → authorised installation succeeded.
-- Patch rejected duplicate route operations → wrote the route separately.
-- Python executable unavailable → used Node.js scripts.
+- Build rejected CommonJS configuration → switched the package to module format.
+- Saved Gemini settings were unrecognised → added native Gemini support and GEMINI_* configuration.
+- Message bubbles inherited panel height → separated buyer/merchant message classes.
+- Acceptance checks removed timing plans; empty drafts blocked approval → added timing safeguards and safe message completion.
+- Approved terms could leave stale PDFs → synchronized the current document during approval.
+- Clipped diagram labels and weak disabled text → adjusted wrapping and contrast.
 
-Production builds completed. No tests were written or executed; no user testing was reported.
+Production builds completed. No automated tests were written or run. Browser confirmation and live retry verification are not reported. An earlier live sample completed through the configured fallback model; this does not establish main-model reliability.
 
-## 5. Implemented, calculated and simulated
+## 5. Live, calculated and simulated
 
-- **Implemented:** interface, server tool loop, JSON/argument validation, repair/fallback handling, streamed activity, approvals, preferences and history. Live AI credentials are absent; labelled Offline rules handle decisions and matching.
-- **Calculated by code:** quote, GST, advance, balance, optional profit, discounts, payment estimates, policy checks, stock/history lookup, memory search and calendar dates. AI performs none of these calculations.
-- **Simulated:** buyer messaging, payments, fulfilment/delivery and browser-session scheduling. State resets on reload. Real messaging, payment processing and background scheduling are not integrated. Vercel deployment remains pending.
+**Live implementation:** server-side AI interpretation and tool selection, validated tool execution, streamed real activity, code policy checks, approval controls, editable offers, learning preferences, memory matching and PDF downloads. Credentials stay server-only and outside Git. The badge reports the completed run’s actual AI/offline source.
 
-**Remaining TO FILL items:** other planning tool name; exact Codex model identifier; actual Media.net project path and prior integration details; live provider/model configuration and credentials. Credentials belong in private configuration, never this log.
+**Calculated by code:** prices, discounts, GST, totals, advance, balance, optional profit, fee estimates, stock/history retrieval, eligibility and calendar dates. The AI never calculates these. Approved timing plans retain due-date validity, price, opt-out and revision checks.
+
+**Simulated:** buyer channels, sending, payment, delivery and browser-session scheduling. No database or login; state resets on reload. Real WhatsApp/Gmail, payment processing and background scheduling are not integrated. Vercel deployment is not confirmed in the source log.
+
+**Remaining TO FILL:** second planning tool’s name; exact Codex model; actual earlier Media.net project path/integration details; unrecorded decision reasons. No credentials are required in this submission.

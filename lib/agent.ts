@@ -118,7 +118,7 @@ export async function runAgent(input:AgentInput,emit:(step:ActivityStep)=>void):
   const memoryMatches=data.quoteMemory.map(entry=>{
    const fit=judged?.find(m=>m.id===entry.id)??t.offlineDealFit(entry,deal);
    const canContact=entry.consent==='agreed'&&fit.fit!=='irrelevant'&&(!decision||decision.confidence>=seed.settings.confidenceThreshold);
-   return {id:entry.id,name:entry.name,fit:fit.fit,reason:fit.reason,message:canContact?t.dealShareMessage(deal):null};
+   return {id:entry.id,name:entry.name,fit:fit.fit,reason:fit.reason,message:canContact&&!t.messageProblem(t.dealShareMessage(deal),{data,deal})?t.dealShareMessage(deal):null};
   });
   memoryMatches.push(...memoryFilter.excluded.map(entry=>({id:entry.id,name:entry.name,fit:'excluded' as any,reason:entry.consent==='opted-out'?'Opted out.':'Unpaid dues: '+t.formatMoney(entry.outstanding)+'.',message:null})));
   decision={type:'final',intent:'DEAL_ADDED',confidence:decision?.confidence??1,evidence:'',reasoning:'Share only relevant deals with eligible buyers, one approval at a time.',nextAction:'SEND_SUMMARY',recommendedOptionId:null,replyNow:null,followUp:null};
@@ -189,8 +189,8 @@ export async function runAgent(input:AgentInput,emit:(step:ActivityStep)=>void):
  const quote=decision.intent==='NEW_ENQUIRY'?run('calcQuote',{discountPct:offer.discountPct,advancePct:offer.advancePct},'Calculate the final new quotation in code.'):t.calcQuote(offer.discountPct,offer.advancePct,data);const payment=run('selectPaymentRail',{advance:quote.advance});
  if(decision.intent==='PAYMENT_FAILED'){decision.replyNow=payment.upiOverLimit?t.safeTemplates.failed:t.safeTemplates.failedOther;decision.reasoning=payment.upiOverLimit?'The advance exceeds the assumed UPI limit, which may be the cause. Suggest bank transfer.':'The cause is not confirmed. Offer another payment method.';}
  if(decision.followUp&&(!dates.has(decision.followUp.date)||decision.followUp.date<=input.demoDate)){decision.followUp=null;log({kind:'guard',detail:'Removed a date not verified by date tools.'});}
- if(decision.replyNow&&t.messageProblem(decision.replyNow)){decision.replyNow=t.planTemplate(decision.intent);log({kind:'guard',detail:'Unsafe model message replaced with a safe template.'});}
- if(decision.followUp&&t.messageProblem(decision.followUp.message)){decision.followUp.message=t.safeTemplates.follow;log({kind:'guard',detail:'Unsafe follow-up replaced with a safe template.'});}
+ if(decision.replyNow&&t.messageProblem(decision.replyNow,{offer,data,followDate:decision.followUp?.date})){decision.replyNow=t.planTemplate(decision.intent);log({kind:'guard',detail:'Unsafe model message replaced with a safe template.'});}
+ if(decision.followUp&&t.messageProblem(decision.followUp.message,{offer,data,followDate:decision.followUp.date})){decision.followUp.message=t.safeTemplates.follow;log({kind:'guard',detail:'Unsafe follow-up replaced with a safe template.'});}
  const shared=input.deal.sharedQuotation??null;
  const revokes=['NEW_ENQUIRY','PRICE_OBJECTION','NEEDS_APPROVAL','REJECTED_LOST','OPT_OUT','UNCLEAR'].includes(decision.intent);
  const explicit=!!shared&&!revokes&&decision.buyerAccepted===true&&decision.confidence>=data.settings.confidenceThreshold&&typeof decision.acceptanceEvidence==='string'&&decision.acceptanceEvidence.trim().length>1&&words.includes(decision.acceptanceEvidence);
