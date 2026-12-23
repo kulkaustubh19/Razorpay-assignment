@@ -1,0 +1,38 @@
+import 'server-only';
+export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
+export function getLLMConfig() {
+  const provider=process.env.LLM_PROVIDER?.trim();
+  const geminiKey=process.env.GEMINI_API_KEY?.trim();
+  const geminiModel=process.env.GEMINI_MODEL?.trim();
+  if((!provider||provider==='gemini')&&geminiKey&&geminiModel){
+    return {provider:'gemini' as const,key:geminiKey,main:geminiModel.replace(/^models\//,''),fallback:process.env.GEMINI_FALLBACK_MODEL?.trim().replace(/^models\//,''),url:'https://generativelanguage.googleapis.com/v1beta'};
+  }
+  const baseURL=process.env.LLM_BASE_URL?.trim().replace(/\/$/,'');
+  const key=process.env.LLM_API_KEY?.trim();
+  const main=process.env.LLM_MODEL?.trim();
+  const fallback=process.env.LLM_FALLBACK_MODEL?.trim();
+  if(provider!=='openai-compatible'||!baseURL||!key||!main)return null;
+  const url=new URL(baseURL);
+  if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))return null;
+  return {provider:'openai-compatible' as const,url:`${baseURL}/chat/completions`,key,main,fallback};
+}
+export async function callLLM(model:string,messages:ChatMessage[]):Promise<string>{
+  const config=getLLMConfig();if(!config)throw new Error('LLM is not configured.');
+  const gemini=config.provider==='gemini';
+  const body=gemini?{
+    systemInstruction:{parts:[{text:messages.filter(m=>m.role==='system').map(m=>m.content).join('\n')}]},
+    contents:messages.filter(m=>m.role!=='system').map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),
+    generationConfig:{responseMimeType:'application/json',temperature:0},
+  }:{model,messages,response_format:{type:'json_object'},temperature:0};
+  const response=await fetch(gemini?`${config.url}/models/${encodeURIComponent(model)}:generateContent`:config.url,{
+    method:'POST',cache:'no-store',signal:AbortSignal.timeout(20_000),
+    headers:gemini?{'x-goog-api-key':config.key,'Content-Type':'application/json'}:{Authorization:`Bearer ${config.key}`,'Content-Type':'application/json'},
+    body:JSON.stringify(body),
+  });
+  // Never include raw provider errors, request headers or credentials in logs or browser responses.
+  if(!response.ok)throw new Error(`Model request failed (HTTP ${response.status}).`);
+  const result=await response.json();
+  const content=gemini?result?.candidates?.[0]?.content?.parts?.filter((p:{text?:string;thought?:boolean})=>typeof p.text==='string'&&!p.thought).map((p:{text:string})=>p.text).join(''):result?.choices?.[0]?.message?.content;
+  if(typeof content!=='string'||!content.trim()||content.length>30_000)throw new Error('Invalid model response.');
+  return content;
+}

@@ -1,0 +1,6 @@
+import type { Channel } from '../lib/agent-types';
+
+export function ChannelLogo({channel}:{channel:Channel}){
+ if(channel==='gmail')return <svg className="channel-logo gmail-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#4285F4" d="M2 6.5h4V20H3a1 1 0 0 1-1-1z"/><path fill="#34A853" d="M18 6.5h4V19a1 1 0 0 1-1 1h-3z"/><path fill="#EA4335" d="M6 5.5 12 10l6-4.5v5L12 15 6 10.5z"/><path fill="#C5221F" d="M2 6.5V5a2 2 0 0 1 3.2-1.6L6 4v6.5z"/><path fill="#FBBC04" d="M18 4l.8-.6A2 2 0 0 1 22 5v1.5l-4 4z"/><path fill="#EA4335" d="m6 4 6 4.5L18 4v2.5L12 11 6 6.5z"/></svg>;
+ return <svg className="channel-logo whatsapp-logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="#25D366" d="M27.1 4.9A15.5 15.5 0 0 0 2.7 23.6L.5 31.5l8.1-2.1A15.5 15.5 0 0 0 27.1 4.9Z"/><path fill="#fff" d="M24.3 19.2c-.4-.2-2.3-1.1-2.6-1.2-.4-.1-.6-.2-.9.2-.2.4-1 1.2-1.2 1.4-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3.1-1.9-1.1-1-1.9-2.2-2.1-2.6-.2-.4 0-.6.2-.8l.6-.7.4-.6c.1-.2.1-.4 0-.6l-1.2-2.8c-.3-.7-.6-.6-.9-.6H12c-.3 0-.7.1-1 .5s-1.3 1.3-1.3 3.2 1.4 3.7 1.6 4c.2.3 2.8 4.3 6.7 6 .9.4 1.6.6 2.2.8.9.3 1.7.2 2.3.2.7-.1 2.3-1 2.6-1.8.3-.9.3-1.6.2-1.8-.1-.2-.4-.3-.8-.5Z"/></svg>;
+}
