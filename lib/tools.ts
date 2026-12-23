@@ -130,6 +130,7 @@ export function requestedDiscount(text: string, fallback: number): number {
   return match ? Math.min(100, Number(match[1])) : fallback;
 }
 export const safeTemplates = {
+  enquiry: 'Thank you for your enquiry. For {{QUANTITY}} i5 laptops delivered to Indore, we can offer {{DISCOUNT}} off. Total {{TOTAL}}, advance {{ADVANCE}} ({{ADVANCE_PCT}}). Ref QP-1042.',
   quote: 'Hi! {{DISCOUNT}} off. Total {{TOTAL}}, with {{ADVANCE_PCT}} advance of {{ADVANCE}}. Ref QP-1042.',
   counter: 'We can offer {{DISCOUNT}} off with {{ADVANCE_PCT}} advance. Total {{TOTAL}}; advance {{ADVANCE}}. Ref QP-1042.',
   delay: 'Noted, thank you. We will share the payment details on {{FOLLOWUP_DATE}}. Ref QP-1042.',
@@ -144,7 +145,7 @@ export const safeTemplates = {
 export function messageValues(offer: Offer, data: Seed, followDate?: string) {
   const quote = calcQuote(offer.discountPct, offer.advancePct, data);
   const payment = selectPaymentRail(quote.advance, data);
-  return { DISCOUNT: `${offer.discountPct}%`, TOTAL: formatMoney(quote.total), ADVANCE: formatMoney(quote.advance), ADVANCE_PCT: `${offer.advancePct}%`, BALANCE: formatMoney(quote.balance), PAYMENT_METHOD: payment.rail, FOLLOWUP_DATE: followDate ? shortDate(followDate) : '' };
+  return { QUANTITY: String(data.item.quantity), DISCOUNT: `${offer.discountPct}%`, TOTAL: formatMoney(quote.total), ADVANCE: formatMoney(quote.advance), ADVANCE_PCT: `${offer.advancePct}%`, BALANCE: formatMoney(quote.balance), PAYMENT_METHOD: payment.rail, FOLLOWUP_DATE: followDate ? shortDate(followDate) : '' };
 }
 export function renderMessage(template: string, offer: Offer, data: Seed, followDate?: string): string {
   const values = messageValues(offer, data, followDate);
@@ -159,7 +160,7 @@ export function templateFromEdit(text: string, offer: Offer, data: Seed, date?: 
 }
 /** Applied to model templates and merchant edits before approval, before filling values. */
 export function messageProblem(template: string): string | null {
-  const stripped = template.replace(/Ref QP-1042/gi, '').replace(/{{(DISCOUNT|TOTAL|ADVANCE|ADVANCE_PCT|BALANCE|PAYMENT_METHOD|FOLLOWUP_DATE)}}/g, '');
+  const stripped = template.replace(/Ref QP-1042/gi, '').replace(/{{(QUANTITY|DISCOUNT|TOTAL|ADVANCE|ADVANCE_PCT|BALANCE|PAYMENT_METHOD|FOLLOWUP_DATE)}}/g, '');
   if (/\d|₹|\$|%|\p{N}/u.test(stripped)) return 'Use the displayed quote figures; typed amounts or dates need a terms change.';
   if (/[{}]/.test(stripped)) return 'Unknown message placeholder.';
   if (/margin|profit|cost|lowest\s*price|internal|मुनाफ|लागत|सबसे\s*कम/i.test(stripped)) return 'Remove private pricing or internal information.';

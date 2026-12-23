@@ -2,7 +2,7 @@
 
 ## Tools used
 - Git and GitHub: version control and repository publication; build assistance only, outside the product runtime.
-- Server-only fetch transport: Gemini and OpenAI-compatible model calls with a seven-second budget per model and a fourteen-second AI budget before offline completion; product runtime. Gemini settings are now recognised. A local sample request used the configured fallback model successfully; secrets were not displayed.
+- Server-only fetch transport: Gemini and OpenAI-compatible model calls with ten seconds per call and a twenty-five-second run deadline; product runtime. Gemini settings are now recognised. A local sample request used the configured fallback model successfully; secrets were not displayed.
 - Codex (AI coding assistant): created and maintains this log; only helps build the project. Exact model identifier is not available here.
 - PowerShell and file editing tools: checked the current time and created this file; only help build the project.
 - Node.js scripts: edited project files when the Python executable was unavailable; build assistance only.
@@ -427,3 +427,11 @@
 - My decision: Keep the loop and design; fix and push without tests.
 - Problems and fixes: Acceptance gates removed timing plans; empty drafts blocked approval; diagram labels clipped. Code guards and CSS corrected these.
 - Still simulated or incomplete: Channels/payments remain simulated. No tests or browser confirmation.
+
+### Step 48: Keep approved terms and improve live quoting (23 December 2026, 20:09 IST)
+- Asked for: Fix approved terms, AI calls, enquiry tools and opted-out status; push only these changes.
+- Built: app/store.ts synchronizes approved PDFs. lib/agent.ts keeps payment terms, enforces enquiry tools and refreshes fallback context. lib/llm.ts allows ten seconds per call within twenty-five seconds and logs sanitized codes. Tools/page/navigation add the requested enquiry copy, closed label and badge clearing. Production build completed.
+- AI's suggestions: Use quantity placeholders for existing message validation.
+- My decision: Make these four fixes and push; no tests.
+- Problems and fixes: Approved terms could leave stale PDFs; approval now synchronizes them.
+- Still simulated or incomplete: Messaging/payments remain simulated. No tests or browser confirmation.

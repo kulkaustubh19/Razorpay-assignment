@@ -140,7 +140,7 @@ export const actions={
   if(!c.learningAsked&&c.advanceEdited&&c.offer.advancePct!==c.initialAdvance&&seed.buyer.newCustomer&&!v.closing){patch({learningPrompt:c.offer.advancePct});return;}
   const reply=v.reply,follow=v.follow;const closing=v.closing;
   const unchanged=state.latestQuotation&&t.sameQuotationContent(state.latestQuotation,c.offer,state.quoteDate,state.quotationTemplate);
-  const attachment=reply&&quotationNeeded(c)?unchanged?state.latestQuotation!:t.buildQuotation(c.offer,state.quoteDate,state.quotationTemplate,`${seed.buyer.reference}-r${state.revision}-${sequence+1}`,context()):undefined;
+  const attachment=!closing&&!c.manual&&(quotationNeeded(c)||!state.latestQuotation||!t.sameOffer(state.latestQuotation.offer,c.offer))?unchanged?state.latestQuotation!:t.buildQuotation(c.offer,state.quoteDate,state.quotationTemplate,`${seed.buyer.reference}-r${state.revision}-${sequence+1}`,context()):undefined;
   if(attachment){if(attachment.id!==state.latestQuotation?.id)patch({buyerAcceptance:null});attachment.filename=seed.buyer.reference+'-quotation.pdf';patch({latestQuotation:attachment,quoteMemory:state.quoteMemory.map(m=>m.id==='bright-future-qp1042'?{...m,quotationRef:seed.buyer.reference,finalOffer:{...c.offer,unitPrice:attachment.amounts.unitPrice}}:m)});}
   const requested=!!reply&&['REQUEST_ADVANCE','SWITCH_PAYMENT'].includes(c.result.decision.nextAction)&&t.isPaymentRequest(reply,v.quote.advance);
   patch({paymentRequest:requested?{...c.offer}:null});
