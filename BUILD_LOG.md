@@ -2,7 +2,7 @@
 
 ## Tools used
 - Git and GitHub: version control and repository publication; build assistance only, outside the product runtime.
-- Server-only fetch transport: Gemini and OpenAI-compatible model calls with a 20-second timeout; product runtime. Gemini settings are now recognised. A local sample request used the configured fallback model successfully; secrets were not displayed.
+- Server-only fetch transport: Gemini and OpenAI-compatible model calls with a seven-second budget per model and a fourteen-second AI budget before offline completion; product runtime. Gemini settings are now recognised. A local sample request used the configured fallback model successfully; secrets were not displayed.
 - Codex (AI coding assistant): created and maintains this log; only helps build the project. Exact model identifier is not available here.
 - PowerShell and file editing tools: checked the current time and created this file; only help build the project.
 - Node.js scripts: edited project files when the Python executable was unavailable; build assistance only.
@@ -27,6 +27,8 @@
 - Current presentation uses the restored Android reference frame, two merchant tabs and a collapsed quotation inbox. Top deal context/stepper, event chips and separate Scheduled UI were removed at the user's later request. Opening a quotation reveals existing approval/edit controls and any approved dated plan. Equal desktop column gutters, viewport-fit rules and 13px minimum text are plain CSS. Browser visual verification is not reported.
 - The Agentic layer uses the restored navy header and narrower supporting column. Real tool-call order and repeat calls are numbered from API activity; called nodes show real results and unused nodes remain subdued. Buyer and merchant headings retain their centred treatment.
 - Expanded quotation review now leads with the decision; PDF utilities and sent status appear below it. The header value proposition is “Turn quotes into orders. Get paid on time.” Header controls use larger, darker text. These changes are presentation only.
+
+- Current safeguards prioritize payment timing over acceptance, add verified dated plans, choose balanced counters for blocked asks, and fill missing safe messages. Approved timing plans are the explicit exception to buyer-acceptance scheduling gates; due-date price, validity, opt-out and revision checks remain. Other buyers receive deal messages without the active quotation reference.
 
 ## Before the build: product decisions
 - I asked for 6 to 7 ideas instead of one recommendation, so I could compare them.
@@ -417,3 +419,11 @@
 - My decision: Push the code to the supplied repository.
 - Problems and fixes: None during the push.
 - Still simulated or incomplete: Product messaging, payments and background scheduling remain simulated. Existing TO FILL planning details remain. No tests run.
+
+### Step 47: Complete and safeguard agent plans (23 December 2026, 20:01 IST)
+- Asked for: Fix timing, counters, empty plans, offline priority, speed and screen bugs; build and push.
+- Built: lib/agent.ts preserves AI tool selection, enforces timing and balanced counters, and fills missing messages. lib/tools.ts resolves dates and templates; lib/llm.ts bounds model time. Store and UI restore Scheduled/jump, option messages, AI ready, readable labels/buttons and results-first matching; outreach omits QP-1042. Production build completed.
+- AI's suggestions: Reserve one second outside the fourteen-second AI budget; ask for a date when an event has none.
+- My decision: Keep the loop and design; fix and push without tests.
+- Problems and fixes: Acceptance gates removed timing plans; empty drafts blocked approval; diagram labels clipped. Code guards and CSS corrected these.
+- Still simulated or incomplete: Channels/payments remain simulated. No tests or browser confirmation.

@@ -6,7 +6,7 @@ import * as t from '../lib/tools';
 
 type Message={quotationRef?:string;channel:Channel;subject?:string;id:number;from:'buyer'|'merchant';text:string;sent?:boolean};
 type Card={channel:Channel;subject?:string;initialAdvance:number;advanceEdited:boolean;learningAsked:boolean;result:AgentResult;offer:Offer;baseOffer:Offer;reply:string|null;follow:string|null;date:string|null;revision:number;notice:string|null;manual:boolean};
-type Planned={quotationRef?:string;channel:Channel;subject?:string;date:string;text:string;reason:string;snapshot:string;revision:number;created:string;offer:Offer;originalBuyerDate:string|null};
+type Planned={timing:boolean;quotationRef?:string;channel:Channel;subject?:string;date:string;text:string;reason:string;snapshot:string;revision:number;created:string;offer:Offer;originalBuyerDate:string|null};
 export type MainTab='transactions'|'quotations'|'deals'|'vendors';
 export type Notification={id:number;title:string;body:string;channel?:Channel;recipient:'buyer'|'ravi';createdAt:number;kind:'received'|'sent'};
 type Transaction={id:string;date:string;buyer:string;reference:string;amount:number;rail:string;status:'Advance paid (simulated)'};
@@ -38,7 +38,7 @@ export function cardView(s:State){
  else if(s.closingSent)problems.push('Closing message already sent.');
  if(s.paused)problems.push('Deal is paused.');
  if(t.addDays(s.quoteDate,c.offer.validDays)<s.demoDate&&!closing)problems.push('Quote has expired. Edit validity to renew it.');
- if(c.follow&&!t.canScheduleAcceptedQuote({quotation:s.latestQuotation,acceptedQuotationId:s.buyerAcceptance?.quotationId??null,offer:c.offer,date:s.demoDate,optedOut:s.optedOut}))problems.push('The buyer must accept this quotation before a follow-up can be scheduled.');
+ if(c.follow&&c.result.decision.intent!=='DELAY_TIMING'&&!t.canScheduleAcceptedQuote({quotation:s.latestQuotation,acceptedQuotationId:s.buyerAcceptance?.quotationId??null,offer:c.offer,date:s.demoDate,optedOut:s.optedOut}))problems.push('The buyer must accept this quotation before a follow-up can be scheduled.');
  if(c.follow&&(!c.date||c.date<=s.demoDate))problems.push('Follow-up must be on a future date.');
  for(const template of [c.reply,c.follow]){if(template){const problem=t.messageProblem(template);if(problem)problems.push(problem);}}
  if(!c.reply&&!c.follow)problems.push('No messages in this plan.');
@@ -65,11 +65,11 @@ async function wake(event:BuyerEvent){
     if(packet.type==='error')throw Error(packet.error);
     if(packet.type==='result'){
      const result=packet.result as AgentResult;
-     if(memoryEvent){patch({memoryMatches:(result.memoryMatches??[]).map(m=>({...m,sent:state.outreach.some(sent=>sent.id===m.id&&sent.dealKey===t.dealKey(event.deal))})),matchedDeal:event.deal,status:result.status,busy:false,progress:'',notice:'Deal matches ready. Review each message.'});received=true;continue;}
+     if(memoryEvent){patch({memoryMatches:(result.memoryMatches??[]).map(m=>({...m,sent:state.outreach.some(sent=>sent.id===m.id&&sent.dealKey===t.dealKey(event.deal))})),matchedDeal:event.deal,memorySheetOpen:false,status:result.status,busy:false,progress:'',notice:'Deal matches ready. Review each message.'});received=true;continue;}
      const option=result.options.find(o=>o.id===result.decision.recommendedOptionId);const chosen=result.appliedOffer??(option?{...offer,discountPct:option.discountPct,advancePct:option.advancePct}:offer);
      const opt=result.decision.intent==='OPT_OUT';
      patch({buyerAcceptance:result.acceptedQuotationId?{quotationId:result.acceptedQuotationId,evidence:result.acceptanceEvidence??state.buyerAcceptance?.evidence??''}:null});
-     patch({card:{channel,subject,initialAdvance:chosen.advancePct,advanceEdited:false,learningAsked:false,result,offer:chosen,baseOffer:offer,reply:result.decision.replyNow,follow:result.decision.followUp?.message??null,date:result.decision.followUp?.date??null,revision,notice:null,manual:false},status:result.status,optedOut:state.optedOut||opt,scheduled:null,busy:false,progress:''});received=true;
+     patch({card:{channel,subject,initialAdvance:chosen.advancePct,advanceEdited:false,learningAsked:false,result,offer:chosen,baseOffer:offer,reply:result.decision.replyNow??(!['UNCLEAR','OPT_OUT'].includes(result.decision.intent)?t.planTemplate(result.decision.intent):null),follow:result.decision.followUp?.message??null,date:result.decision.followUp?.date??null,revision,notice:null,manual:false},status:result.status,optedOut:state.optedOut||opt,scheduled:null,busy:false,progress:''});received=true;
      if(opt||result.decision.intent==='REJECTED_LOST')saveOutcome(opt?'opted-out':'rejected',result.decision.evidence||result.decision.reasoning);
     }
    }if(done)break;
@@ -122,7 +122,7 @@ export const actions={
  removeMessage(field:'reply'|'follow'){if(state.card)patch({card:{...state.card,[field]:null,notice:'Plan changed. Review before approving.'}});},
  setDate(date:string){if(!state.card)return;try{t.addDays(date,0);patch({card:{...state.card,date}});}catch{}},
  terms(key:keyof Offer,value:number){if(!state.card||!Number.isFinite(value))return;const min=key==='validDays'?1:0,max=key==='validDays'?365:100;if(value<min||value>max)return;patch({learningPrompt:state.learningPrompt!==null&&key==='advancePct'?value:state.learningPrompt,card:{...state.card,offer:{...state.card.offer,[key]:value},advanceEdited:state.card.advanceEdited||key==='advancePct',notice:'Terms changed. A new approval is required.'}});},
- pick(id:string){const view=cardView(state);const option=view?.options.find(o=>o.id===id);if(!option||option.status==='blocked'||!state.card)return;patch({learningPrompt:state.learningPrompt!==null?option.advancePct:null,card:{...state.card,offer:{discountPct:option.discountPct,advancePct:option.advancePct,validDays:state.card.offer.validDays},notice:'Option changed. Figures and messages updated.'}});},
+ pick(id:string){const view=cardView(state);const option=view?.options.find(o=>o.id===id);if(!option||option.status==='blocked'||!state.card)return;patch({learningPrompt:state.learningPrompt!==null?option.advancePct:null,card:{...state.card,offer:{discountPct:option.discountPct,advancePct:option.advancePct,validDays:state.card.offer.validDays},reply:state.card.result.decision.intent==='PRICE_OBJECTION'?t.blockedCounterTemplate(t.requestedDiscount(state.card.result.decision.evidence,state.card.baseOffer.discountPct)):state.card.reply??t.planTemplate(state.card.result.decision.intent),notice:'Option changed. Figures and messages updated.'}});},
  rules(key:'lowestPrice'|'costPrice',raw:string){
   if(key==='costPrice'&&!raw.trim()){patch({preferences:{...state.preferences,costPrice:null},rulesError:''});return;}
   const n=Number(raw);if(!raw.trim()||!Number.isFinite(n)||n<(key==='lowestPrice'?1:0)||n>10000000){patch({rulesError:key==='lowestPrice'?'Enter a valid required lowest price.':'Enter a valid cost price, or leave it empty.'});return;}
@@ -133,7 +133,7 @@ export const actions={
  stop(){controller?.abort();generation++;saveOutcome('opted-out','Ravi stopped the deal.');patch({buyerAcceptance:null,learningPrompt:null,paymentRequest:null,optedOut:true,scheduled:null,card:null,busy:false,notice:'Deal stopped. All follow-ups cancelled.'});log({kind:'policy',detail:'Ravi stopped this deal.'});},
  dismiss(){patch({card:null,learningPrompt:null,notice:'Ravi will handle it. Nothing sent.'});},
  clarify(){if(!state.card)return;patch({card:{...state.card,manual:true,reply:t.safeTemplates.ask,follow:null,date:null,notice:'Review this clarification before sending.'}});},
- wait(){if(!state.card)return;patch({card:null,notice:'Waiting. No message is scheduled; buyer acceptance is required first.'});log({kind:'policy',source:'Code',detail:'Wait without scheduling',summary:'No automatic buyer message has been planned.'});},
+ wait(){if(!state.card)return;patch({card:null,demoDate:t.addDays(state.demoDate,3),notice:'Waited 3 days. No buyer message sent.'});log({kind:'policy',source:'Code',detail:'Wait without scheduling',summary:'No automatic buyer message has been planned.'});},
  approve(){
   if(state.busy||!state.card)return;const c=state.card,v=cardView(state)!;
   if(v.problems.length||c.revision!==state.revision)return;
@@ -146,10 +146,10 @@ export const actions={
   patch({paymentRequest:requested?{...c.offer}:null});
   patch({quotationExpanded:false,offer:{...c.offer},messages:reply?[...state.messages,merchantMessage(reply,c.channel,c.subject,attachment?.buyer.reference)]:state.messages,card:null,termsOpen:false,closingSent:state.closingSent||closing,notice:reply?'Sent (simulated)':'Plan approved. Nothing sent yet.'});
   if(reply)log({kind:'guard',detail:'Sent (simulated). Ravi approved this exact message.'});
-  if(follow&&c.date&&!closing&&!state.optedOut&&t.canScheduleAcceptedQuote({quotation:state.latestQuotation,acceptedQuotationId:state.buyerAcceptance?.quotationId??null,offer:c.offer,date:state.demoDate,optedOut:state.optedOut})){
+  if(follow&&c.date&&!closing&&!state.optedOut&&(c.result.decision.intent==='DELAY_TIMING'||t.canScheduleAcceptedQuote({quotation:state.latestQuotation,acceptedQuotationId:state.buyerAcceptance?.quotationId??null,offer:c.offer,date:state.demoDate,optedOut:state.optedOut}))){
    const buyerDay=c.result.decision.evidence.match(/\b(\d{1,2})(?:st|nd|rd|th)\b/);let originalBuyerDate:string|null=null;
    if(buyerDay)originalBuyerDate=t.resolveDate(Number(buyerDay[1]),context());
-   patch({scheduled:{quotationRef:state.latestQuotation?.buyer.reference,channel:c.channel,subject:c.subject,date:c.date,text:follow,reason:c.result.decision.evidence||c.result.decision.reasoning,snapshot:fingerprint(),revision:state.revision,created:state.demoDate,offer:{...state.offer},originalBuyerDate}});log({kind:'guard',detail:`One follow-up approved for ${t.shortDate(c.date)}.`});
+   patch({scheduled:{timing:c.result.decision.intent==='DELAY_TIMING',quotationRef:state.latestQuotation?.buyer.reference,channel:c.channel,subject:c.subject,date:c.date,text:follow,reason:c.result.decision.evidence||c.result.decision.reasoning,snapshot:fingerprint(),revision:state.revision,created:state.demoDate,offer:{...state.offer},originalBuyerDate}});log({kind:'guard',detail:`One follow-up approved for ${t.shortDate(c.date)}.`});
   }
  },
  toggleMemory(){patch({memorySheetOpen:!state.memorySheetOpen,rulesOpen:false,formatOpen:false});},
@@ -177,7 +177,7 @@ export const actions={
   const planned=state.scheduled;if(!planned||state.busy)return;
   patch({demoDate:planned.date,clockPreview:true,scheduled:null});
   const quote=t.calcQuote(state.offer.discountPct,state.offer.advancePct,context());
-  const checks=[['buyer acceptance',t.canScheduleAcceptedQuote({quotation:state.latestQuotation,acceptedQuotationId:state.buyerAcceptance?.quotationId??null,offer:planned.offer,date:state.demoDate,optedOut:state.optedOut})],['new reply',planned.revision===state.revision],['deal status',!state.paused],['price and terms',JSON.stringify(state.offer)===JSON.stringify(planned.offer)],['lowest price',quote.unitPrice>=state.preferences.lowestPrice],['quote validity',t.addDays(state.quoteDate,state.offer.validDays)>=state.demoDate],['opt-out',!state.optedOut],['merchant rules and stock',planned.snapshot===fingerprint()&&!state.rulesError&&t.getStock(context()).sufficient]] as const;
+  const checks=[['buyer acceptance or approved payment timing',planned.timing||t.canScheduleAcceptedQuote({quotation:state.latestQuotation,acceptedQuotationId:state.buyerAcceptance?.quotationId??null,offer:planned.offer,date:state.demoDate,optedOut:state.optedOut})],['new reply',planned.revision===state.revision],['deal status',!state.paused],['price and terms',JSON.stringify(state.offer)===JSON.stringify(planned.offer)],['lowest price',quote.unitPrice>=state.preferences.lowestPrice],['quote validity',t.addDays(state.quoteDate,state.offer.validDays)>=state.demoDate],['opt-out',!state.optedOut],['merchant rules and stock',planned.snapshot===fingerprint()&&!state.rulesError&&t.getStock(context()).sufficient]] as const;
   checks.forEach(([name,safe])=>log({kind:'policy',detail:`Due-date check: ${name} — ${safe?'unchanged / safe':'changed / blocked'}`}));
   const failed=checks.filter(([,safe])=>!safe).map(([name])=>name);
   if(failed.length){
@@ -185,7 +185,7 @@ export const actions={
    patch({card:{channel:planned.channel,subject:planned.subject,initialAdvance:state.offer.advancePct,advanceEdited:false,learningAsked:false,result,offer:{...state.offer},baseOffer:{...state.offer},reply:t.templateFromEdit(planned.text,planned.offer,context(),planned.date),follow:null,date:null,revision:state.revision,notice:`Not sent. Changed: ${failed.join(', ')}. A new approval is required.`,manual:true},notice:'Follow-up held for review.'});
    return;
   }
-  patch({messages:[...state.messages,merchantMessage(planned.text,planned.channel,planned.subject,planned.quotationRef)],followUpsSent:state.followUpsSent+1,notice:`Sent as approved on ${t.shortDate(state.demoDate)}`});log({kind:'guard',detail:`Sent as approved on ${t.shortDate(state.demoDate)}. No further follow-up is planned.`});
+  patch({messages:[...state.messages,merchantMessage(planned.text,planned.channel,planned.subject,planned.quotationRef)],followUpsSent:state.followUpsSent+1,paymentRequest:t.isPaymentRequest(planned.text,quote.advance)?{...state.offer}:null,notice:`Sent as approved on ${t.shortDate(state.demoDate)}`});log({kind:'guard',detail:`Sent as approved on ${t.shortDate(state.demoDate)}. No further follow-up is planned.`});
  }
 };
 export function useStore(){return useSyncExternalStore(listener=>{listeners.add(listener);return()=>{listeners.delete(listener);};},()=>state,()=>initial);}

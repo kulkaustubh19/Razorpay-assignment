@@ -16,7 +16,7 @@ export function getLLMConfig() {
   if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))return null;
   return {provider:'openai-compatible' as const,url:`${baseURL}/chat/completions`,key,main,fallback};
 }
-export async function callLLM(model:string,messages:ChatMessage[]):Promise<string>{
+export async function callLLM(model:string,messages:ChatMessage[],timeoutMs=7000):Promise<string>{
   const config=getLLMConfig();if(!config)throw new Error('LLM is not configured.');
   const gemini=config.provider==='gemini';
   const body=gemini?{
@@ -25,7 +25,7 @@ export async function callLLM(model:string,messages:ChatMessage[]):Promise<strin
     generationConfig:{responseMimeType:'application/json',temperature:0},
   }:{model,messages,response_format:{type:'json_object'},temperature:0};
   const response=await fetch(gemini?`${config.url}/models/${encodeURIComponent(model)}:generateContent`:config.url,{
-    method:'POST',cache:'no-store',signal:AbortSignal.timeout(20_000),
+    method:'POST',cache:'no-store',signal:AbortSignal.timeout(Math.max(1,Math.min(7000,Math.floor(timeoutMs)))),
     headers:gemini?{'x-goog-api-key':config.key,'Content-Type':'application/json'}:{Authorization:`Bearer ${config.key}`,'Content-Type':'application/json'},
     body:JSON.stringify(body),
   });

@@ -132,7 +132,7 @@ export function requestedDiscount(text: string, fallback: number): number {
 export const safeTemplates = {
   quote: 'Hi! {{DISCOUNT}} off. Total {{TOTAL}}, with {{ADVANCE_PCT}} advance of {{ADVANCE}}. Ref QP-1042.',
   counter: 'We can offer {{DISCOUNT}} off with {{ADVANCE_PCT}} advance. Total {{TOTAL}}; advance {{ADVANCE}}. Ref QP-1042.',
-  delay: 'Understood, we’ll give you time and check in on {{FOLLOWUP_DATE}}. Ref QP-1042.',
+  delay: 'Noted, thank you. We will share the payment details on {{FOLLOWUP_DATE}}. Ref QP-1042.',
   follow: 'Hi! Ready to take this ahead? Total {{TOTAL}}, advance {{ADVANCE}} via {{PAYMENT_METHOD}}. Ref QP-1042.',
   summary: 'Please share this with your director: {{DISCOUNT}} off, total {{TOTAL}}, advance {{ADVANCE}}. Ref QP-1042.',
   payment: 'Please pay the advance of {{ADVANCE}} via {{PAYMENT_METHOD}} when ready. Ref QP-1042.',
@@ -210,7 +210,7 @@ export function offlineDealFit(entry: MemoryEntry, deal: NewDeal): {fit:'suits'|
 }
 export function dealShareMessage(deal: NewDeal): string {
   validateNewDeal(deal);
-  return `Sharing a deal in case it’s useful: ${deal.item}, ${formatMoney(deal.unitPrice)} per unit before GST, minimum ${deal.minimumQuantity} units. No need to reply if it’s not relevant now. Ref QP-1042.`;
+  return `Sharing a deal in case it’s useful: ${deal.item}, ${formatMoney(deal.unitPrice)} per unit before GST, minimum ${deal.minimumQuantity} units. No need to reply if it’s not relevant now.`;
 }
 export function dealKey(deal: NewDeal): string {
   return JSON.stringify([deal.item.trim().toLowerCase(),deal.unitPrice,deal.lowestPrice,deal.minimumQuantity]);
@@ -246,4 +246,25 @@ export function canScheduleAcceptedQuote(input:{quotation:Pick<QuotationDocument
 export function offlineAcceptance(text:string):boolean {
   if(/\b(no|not|don't|cannot|can't|if|director|boss|partner|approval|reduce|discount)\b|nahi|nahin|नहीं/i.test(text))return false;
   return /\b(okay|ok|yes|accepted|agreed|confirmed|locked|go ahead|haan)\b|मंजूर|हाँ/i.test(text);
+}
+
+/** Calendar interpretation stays in code; an undated funding event needs clarification. */
+export function paymentTiming(text:string,data:Seed=seed):{dayOfMonth?:number;date?:string}|null {
+ const iso=text.match(/\b(\d{4}-\d{2}-\d{2})\b/);if(iso){try{parseDate(iso[1]);if(iso[1]>data.demoClock)return {date:iso[1]};}catch{}}
+ const named=text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i);
+ if(named){const month=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(named[2].slice(0,3).toLowerCase())+1;let year=parseDate(data.demoClock).getUTCFullYear();let date=year+'-'+String(month).padStart(2,'0')+'-'+named[1].padStart(2,'0');if(date<data.demoClock)date=(++year)+date.slice(4);try{parseDate(date);return {date};}catch{}}
+ const day=text.match(/\b(\d{1,2})(?:st|nd|rd|th)\b|\b(?:on|by|until|after)\s+(?:the\s+)?(\d{1,2})\b/i);
+ if(day){const n=Number(day[1]??day[2]);if(n>=1&&n<=31)return {dayOfMonth:n};}
+ if(/tomorrow/i.test(text))return {date:addDays(data.demoClock,1)};
+ const days=text.match(/(?:in|after)\s+(\d{1,3})\s+days?/i);if(days)return {date:addDays(data.demoClock,Number(days[1]))};
+ const weekday=text.match(/\b(?:on|after|next|by)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i);
+ if(weekday){const target=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'].indexOf(weekday[1].toLowerCase());const delta=(target-parseDate(data.demoClock).getUTCDay()+7)%7||7;return {date:addDays(data.demoClock,delta)};}
+ if(/fees.*(?:come|arriv|collect)|salary|funds.*(?:come|arriv|release)|when.*(?:paid|payment)|after.*(?:payday|funding)/i.test(text))return {};
+ return null;
+}
+export function blockedCounterTemplate(_requested:number):string {
+ return "We can't match that discount, but we can offer {{DISCOUNT}} off with a {{ADVANCE_PCT}} advance. Total {{TOTAL}}, advance {{ADVANCE}}. Ref QP-1042.";
+}
+export function planTemplate(intent:string):string {
+ return intent==='PRICE_OBJECTION'?safeTemplates.counter:intent==='DELAY_TIMING'?safeTemplates.delay:intent==='ACCEPT'?safeTemplates.payment:intent==='NEEDS_APPROVAL'?safeTemplates.summary:intent==='PAYMENT_FAILED'?safeTemplates.failedOther:['NO_REPLY','REJECTED_LOST'].includes(intent)?safeTemplates.close:safeTemplates.quote;
 }
