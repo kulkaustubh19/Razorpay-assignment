@@ -30,6 +30,8 @@
 
 - Current safeguards prioritize payment timing over acceptance, add verified dated plans, choose balanced counters for blocked asks, and fill missing safe messages. Approved timing plans are the explicit exception to buyer-acceptance scheduling gates; due-date price, validity, opt-out and revision checks remain. Other buyers receive deal messages without the active quotation reference.
 
+- Gemini HTTP 429/503 responses receive one same-model retry after 1.5 seconds when the remaining twenty-five-second budget permits. The prompt asks for batched tool requests; retries appear as real activity.
+
 ## Before the build: product decisions
 - I asked for 6 to 7 ideas instead of one recommendation, so I could compare them.
 - I rejected two AI suggestions: a cash gap tool, and a counter sales control tool. The second was an organisational problem, not a product problem.
@@ -435,3 +437,11 @@
 - My decision: Make these four fixes and push; no tests.
 - Problems and fixes: Approved terms could leave stale PDFs; approval now synchronizes them.
 - Still simulated or incomplete: Messaging/payments remain simulated. No tests or browser confirmation.
+
+### Step 49: Retry temporary Gemini errors (23 December 2026, 20:17 IST)
+- Asked for: Retry Gemini 429/503 once after 1.5 seconds, batch tool requests, retain twenty-five seconds, use the enquiry wording and push.
+- Built: lib/llm.ts exposes typed HTTP status errors. lib/agent.ts retries the same request once per model within the shared deadline and logs real retry steps; the prompt requests tools together. lib/tools.ts uses the requested enquiry template for missing-message recovery too. Existing placeholders render the requested seed wording while preserving edited terms. Production build completed.
+- AI's suggestions: Skip retry when its delay would exhaust the deadline.
+- My decision: Build, update the log and push; no tests.
+- Problems and fixes: None encountered during this change.
+- Still simulated or incomplete: No tests or live retry verification.

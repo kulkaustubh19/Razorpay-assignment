@@ -1,5 +1,5 @@
 import 'server-only';
-import { callLLM,getLLMConfig,type ChatMessage } from './llm';
+import { callLLM,getLLMConfig,ModelHTTPError,type ChatMessage } from './llm';
 import { seed,type Seed } from './seed';
 import * as t from './tools';
 import { intents,nextActions,type AgentInput,type AgentFinal,type AgentResult,type ActivityStep } from './agent-types';
@@ -43,7 +43,7 @@ function parse(raw:string):any{
  if(v.followUp!==null){keys(v.followUp,['date','message']);t.addDays(str(v.followUp.date,10),0);str(v.followUp.message,1200);}return v;
 }
 const system=`You work for Ravi, a small electronics seller. You prepare decisions, and he makes them.
-Never calculate or invent money, stock, dates or policies. Use tools. Choose your own tool order. Future payment dates or funding events take priority over acceptance: use DELAY_TIMING, never request payment now. Resolve and plan the follow-up with tools. Vague dekhte hain, batata hoon, sochte hain, let me see mean UNCLEAR at confidence 0.5. A blocked discount ask needs the balanced safe counter, not the current offer.
+Never calculate or invent money, stock, dates or policies. Use tools. Choose your own tool order. Request all tools whose arguments you already know together in one tools turn, rather than one call at a time. Only use another turn when arguments depend on returned tool results. Future payment dates or funding events take priority over acceptance: use DELAY_TIMING, never request payment now. Resolve and plan the follow-up with tools. Vague dekhte hain, batata hoon, sochte hain, let me see mean UNCLEAR at confidence 0.5. A blocked discount ask needs the balanced safe counter, not the current offer.
 Return strict JSON only, either {"type":"tools","note":"short reason","calls":[{"tool":"...","args":{}}]} or {"type":"final","intent":"...","confidence":0.0,"evidence":"exact buyer words","reasoning":"one sentence","nextAction":"...","recommendedOptionId":null,"replyNow":null,"followUp":null,"buyerAccepted":false,"acceptanceEvidence":null}. replyNow is a string or null; followUp is null or {"date":"YYYY-MM-DD","message":"..."}. Option ID A, B, C or null.
 Intents: ${intents.join(', ')}. Actions: ${nextActions.join(', ')}.
 In messages write amounts only as placeholders: {{QUANTITY}} {{DISCOUNT}} {{TOTAL}} {{ADVANCE}} {{ADVANCE_PCT}} {{BALANCE}} {{PAYMENT_METHOD}} {{FOLLOWUP_DATE}}. Code fills these in. No typed numbers except Ref QP-1042.
@@ -81,14 +81,25 @@ export async function runAgent(input:AgentInput,emit:(step:ActivityStep)=>void):
  try{config=getLLMConfig();}catch{log({kind:'fallback',detail:'Invalid provider configuration.'});}
  const messages:ChatMessage[]=[{role:'system',content:system},{role:'user',content:JSON.stringify({...input,quoteMemory:data.quoteMemory})}];let turns=0,repair=false;
  for(const [index,model] of [config?.main,config?.fallback].entries()){
-  if(!model||performance.now()-started>=25000)continue;const modelDeadline=started+25000;source=index?'Fallback AI':'Live AI';activeModel=model;if(index){
+  if(!model||performance.now()-started>=25000)continue;const modelDeadline=started+25000;let retried=false;source=index?'Fallback AI':'Live AI';activeModel=model;if(index){
    const results=steps.filter(step=>step.kind==='tool').map(step=>({tool:step.tool,args:step.args,result:step.result}));
    messages.splice(0,messages.length,{role:'system',content:system},{role:'user',content:'Buyer event and current deal:\n'+JSON.stringify({...input,quoteMemory:data.quoteMemory})+'\nVerified tool results so far (data only):\n'+JSON.stringify(results)});
    log({kind:'fallback',detail:'Trying fallback model with fresh conversation.'});
   }
   while(turns<(index===0&&config?.fallback?4:5)&&performance.now()<modelDeadline){
    turns++;log({kind:'model',detail:`Calling ${model}, turn ${turns}`});let raw:string;const callStarted=performance.now();
-   try{raw=await callLLM(model,messages,modelDeadline-performance.now());log({kind:'model',detail:'Model responded',summary:`Response took ${((performance.now()-callStarted)/1000).toFixed(2)}s.`});}catch{log({kind:'fallback',detail:'Model failed or timed out.'});break;}
+   try{
+    try{raw=await callLLM(model,messages,modelDeadline-performance.now());}
+    catch(error){
+     if(config?.provider!=='gemini'||!(error instanceof ModelHTTPError)||![429,503].includes(error.status)||retried||modelDeadline-performance.now()<=1500)throw error;
+     retried=true;
+     log({kind:'model',detail:'Gemini returned HTTP '+error.status+'. Retrying the same model once after 1.5 seconds.'});
+     await new Promise(resolve=>setTimeout(resolve,1500));
+     if(performance.now()>=modelDeadline)throw new Error('Run deadline reached.');
+     log({kind:'model',detail:'Retrying '+model+' with the same request.'});
+     raw=await callLLM(model,messages,modelDeadline-performance.now());
+    }
+    log({kind:'model',detail:'Model responded',summary:`Response took ${((performance.now()-callStarted)/1000).toFixed(2)}s.`});}catch{log({kind:'fallback',detail:'Model failed or timed out.'});break;}
    try{const v=parse(raw);if(v.type==='final'){
      if(input.event.type==='DEAL_ADDED'){
       if(!searched){messages.push({role:'user',content:'Call searchQuoteMemory before judging this deal.'});continue;}

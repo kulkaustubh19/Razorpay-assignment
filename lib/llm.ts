@@ -1,4 +1,7 @@
 import 'server-only';
+export class ModelHTTPError extends Error {
+  constructor(public readonly status:number){super(`Model request failed (HTTP ${status}).`);this.name='ModelHTTPError';}
+}
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 export function getLLMConfig() {
   const provider=process.env.LLM_PROVIDER?.trim();
@@ -37,7 +40,7 @@ export async function callLLM(model:string,messages:ChatMessage[],timeoutMs=1000
     throw new Error('Model transport failed.');
   }
   // Never include raw provider errors, request headers or credentials in logs or browser responses.
-  if(!response.ok){console.error('[QuotePilot LLM]',{code:response.status});throw new Error(`Model request failed (HTTP ${response.status}).`);}
+  if(!response.ok){console.error('[QuotePilot LLM]',{code:response.status});throw new ModelHTTPError(response.status);}
   const result=await response.json();
   const content=gemini?result?.candidates?.[0]?.content?.parts?.filter((p:{text?:string;thought?:boolean})=>typeof p.text==='string'&&!p.thought).map((p:{text:string})=>p.text).join(''):result?.choices?.[0]?.message?.content;
   if(typeof content!=='string'||!content.trim()||content.length>30_000)throw new Error('Invalid model response.');

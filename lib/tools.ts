@@ -267,5 +267,5 @@ export function blockedCounterTemplate(_requested:number):string {
  return "We can't match that discount, but we can offer {{DISCOUNT}} off with a {{ADVANCE_PCT}} advance. Total {{TOTAL}}, advance {{ADVANCE}}. Ref QP-1042.";
 }
 export function planTemplate(intent:string):string {
- return intent==='PRICE_OBJECTION'?safeTemplates.counter:intent==='DELAY_TIMING'?safeTemplates.delay:intent==='ACCEPT'?safeTemplates.payment:intent==='NEEDS_APPROVAL'?safeTemplates.summary:intent==='PAYMENT_FAILED'?safeTemplates.failedOther:['NO_REPLY','REJECTED_LOST'].includes(intent)?safeTemplates.close:safeTemplates.quote;
+ return intent==='NEW_ENQUIRY'?safeTemplates.enquiry:intent==='PRICE_OBJECTION'?safeTemplates.counter:intent==='DELAY_TIMING'?safeTemplates.delay:intent==='ACCEPT'?safeTemplates.payment:intent==='NEEDS_APPROVAL'?safeTemplates.summary:intent==='PAYMENT_FAILED'?safeTemplates.failedOther:['NO_REPLY','REJECTED_LOST'].includes(intent)?safeTemplates.close:safeTemplates.quote;
 }
